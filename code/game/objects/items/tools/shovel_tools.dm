@@ -3,15 +3,15 @@
 /obj/item/tool/shovel
 	name = "shovel"
 	desc = "A large tool for digging and moving dirt."
-	icon = 'icons/obj/items/items.dmi'
+	icon = 'icons/obj/items/tools.dmi'
 	icon_state = "shovel"
-	item_state = "shovel"
-	flags_atom = CONDUCT
-	flags_equip_slot = ITEM_SLOT_BELT
+	worn_icon_state = "shovel"
+	atom_flags = CONDUCT
+	equip_slot_flags = ITEM_SLOT_BELT
 	force = 8
 	throwforce = 4
 	w_class = WEIGHT_CLASS_NORMAL
-	attack_verb = list("bashed", "bludgeoned", "thrashed", "whacked")
+	attack_verb = list("bashes", "bludgeons", "thrashes", "whacks")
 	var/dirt_overlay = "shovel_overlay"
 	var/folded = FALSE
 	var/dirt_type = NO_DIRT // 0 for no dirt, 1 for brown dirt, 2 for snow, 3 for big red, 4 for basalt(lava-land).
@@ -45,72 +45,73 @@
 
 	if(dirt_amt)
 		var/dirt_name = dirt_type == DIRT_TYPE_SNOW ? "snow" : "dirt"
-		to_chat(user, span_notice("You dump the [dirt_name]!"))
+		balloon_alert(user, "dumping [dirt_name]")
 		if(dirt_type == DIRT_TYPE_SNOW)
 			var/turf/T = get_turf(user.loc)
 			var/obj/item/stack/snow/S = locate() in T
-			if(S && S.amount < S.max_amount)
+			if(S?.amount < S?.max_amount)
 				S.amount += dirt_amt
 			else
 				new /obj/item/stack/snow(T, dirt_amt)
 		dirt_amt = 0
 
-	update_icon()
+	update_appearance(UPDATE_ICON)
 
 /obj/item/tool/shovel/afterattack(atom/target, mob/user, proximity)
 	if(!proximity)
 		return
 	if(folded)
 		return
-
 	if(user.do_actions)
 		return
+	if(!isturf(target))
+		return
 
-	if(isturf(target))
-		if(!dirt_amt)
-			var/turf/T = target
-			var/turfdirt = T.get_dirt_type()
-			if(turfdirt)
-				if(turfdirt == DIRT_TYPE_SNOW)
-					var/turf/open/floor/plating/ground/snow/ST = T
-					if(!ST.slayer)
-						return
-				to_chat(user, span_notice("You start digging."))
-				playsound(user.loc, 'sound/effects/thud.ogg', 40, 1, 6)
-				if(!do_after(user, shovelspeed, TRUE, T, BUSY_ICON_BUILD))
-					return
-				var/transf_amt = dirt_amt_per_dig
-				if(turfdirt == DIRT_TYPE_SNOW)
-					var/turf/open/floor/plating/ground/snow/ST = T
-					if(!ST.slayer)
-						return
-					ST.slayer -= 1
-					ST.update_icon(1,0)
-					to_chat(user, span_notice("You dig up some snow."))
-				else
-					to_chat(user, span_notice("You dig up some dirt."))
-				dirt_amt = transf_amt
-				dirt_type = turfdirt
-				update_icon()
+	var/turf/target_turf = target
 
-		else
-			var/turf/T = target
-			to_chat(user, span_notice("you dump the [dirt_type == DIRT_TYPE_SNOW ? "snow" : "dirt"]!"))
-			playsound(user.loc, "rustle", 30, 1, 6)
-			if(dirt_type == DIRT_TYPE_SNOW)
-				var/obj/item/stack/snow/S = locate() in T
-				if(S && S.amount + dirt_amt < S.max_amount)
-					S.amount += dirt_amt
-				else
-					new /obj/item/stack/snow(T, dirt_amt)
-			dirt_amt = 0
-			update_icon()
+	if(dirt_amt)
+		balloon_alert(user, "dumping [dirt_type == DIRT_TYPE_SNOW ? "snow" : "dirt"]")
+		playsound(user.loc, SFX_RUSTLE, 30, 1, 6)
+		if(dirt_type == DIRT_TYPE_SNOW)
+			var/obj/item/stack/snow/S = locate() in target_turf
+			if(S && (S.amount + dirt_amt < S.max_amount))
+				S.amount += dirt_amt
+			else
+				new /obj/item/stack/snow(target_turf, dirt_amt)
+		dirt_amt = 0
+		update_appearance(UPDATE_ICON)
+		return
+
+	var/turfdirt = target_turf.get_dirt_type()
+	if(!turfdirt)
+		return
+	if(turfdirt == DIRT_TYPE_SNOW)
+		var/turf/open/floor/plating/ground/snow/ST = target_turf
+		if(!ST.slayer)
+			return
+	balloon_alert(user, "digging...")
+	playsound(user.loc, 'sound/effects/thud.ogg', 40, 1, 6)
+	if(!do_after(user, shovelspeed, NONE, target_turf, BUSY_ICON_BUILD))
+		return
+	var/transf_amt = dirt_amt_per_dig
+	if(turfdirt == DIRT_TYPE_SNOW)
+		var/turf/open/floor/plating/ground/snow/ST = target_turf
+		if(!ST.slayer)
+			return
+		ST.slayer -= 1
+		ST.update_appearance()
+		ST.update_sides()
+		balloon_alert(user, "dug up snow")
+	else
+		balloon_alert(user, "dug up dirt")
+	dirt_amt = transf_amt
+	dirt_type = turfdirt
+	update_appearance(UPDATE_ICON)
 
 /obj/item/tool/shovel/spade
 	name = "spade"
 	desc = "A small tool for digging and moving dirt."
 	icon_state = "spade"
-	item_state = "spade"
 	force = 5
 	throwforce = 7
 	w_class = WEIGHT_CLASS_SMALL
@@ -130,11 +131,11 @@
 /obj/item/tool/shovel/etool
 	name = "entrenching tool"
 	desc = "Used to dig holes and bash heads in. Folds in to fit in small spaces. Use a sharp item on it to sharpen it."
-	icon = 'icons/Marine/marine-items.dmi'
+	icon = 'icons/obj/items/tools.dmi'
 	icon_state = "etool_c"
+	worn_icon_state = "etool_c"
 	force = 2
 	throwforce = 2
-	item_state = "crowbar"
 	hitsound = "sound/weapons/shovel.ogg"
 	w_class = WEIGHT_CLASS_SMALL //three for unfolded, 3 for folded. This should keep it outside backpacks until its folded, made it 3 because 2 lets you fit in pockets appearntly.
 	folded = TRUE
@@ -145,15 +146,18 @@
 /obj/item/tool/shovel/etool/update_icon_state()
 	if(!folded && !sharp)
 		icon_state = "etool"
+		worn_icon_state = "etool"
 	else if(sharp)
 		icon_state = "etool_s"
+		worn_icon_state = "etool"
 	else
 		icon_state = "etool_c"
-	..()
+		worn_icon_state = "etool_c"
+	return ..()
 
 /obj/item/tool/shovel/etool/attack_self(mob/user as mob)
 	if(sharp)
-		to_chat(user, "It has been sharpened and cannot be folded")
+		balloon_alert(user, "sharpened, can't fold!")
 		return
 	folded = !folded
 	if(!folded)
@@ -168,22 +172,21 @@
 	if(!I.sharp && !folded)
 		return ..()
 	if(sharp)
-		to_chat(user, span_notice("The entrenching tool is already sharpened."))
+		balloon_alert(user, "already sharpened!")
 		return
 	if(folded)
-		to_chat(user, span_notice("You cannot sharpen the entrenching tool while it is folded."))
+		balloon_alert(user, "it's folded!")
 		return
 	if(user.do_actions)
-		to_chat(user, span_notice("You're busy doing something else right now!"))
+		balloon_alert(user, "busy!")
 		return
-	user.visible_message(span_notice("[user] begins to sharpen the [src] with the [I]."),
-	span_notice("You begin to sharpen the [src] with the [I]."))
-	if(!do_after(user, 2 SECONDS, TRUE, src, BUSY_ICON_FRIENDLY))
+	user.balloon_alert_to_viewers("sharpening...")
+	if(!do_after(user, 2 SECONDS, NONE, src, BUSY_ICON_FRIENDLY))
 		return
 	sharp = IS_SHARP_ITEM_SIMPLE
 	name = "sharpened " + name
 	shovelspeed = 10
-	force = 60
+	force = 90
 	update_icon()
 
 /obj/item/tool/shovel/etool/examine(mob/user)
